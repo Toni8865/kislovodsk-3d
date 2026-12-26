@@ -462,8 +462,8 @@ import {animals} from './wildlife.js?v=260'
 import {traveller} from './travellers.js?v=260'
 import {garage,preview} from './garage.js?v=220'
 import {excursion} from './excursion.js?v=260'
-import {garageId,garageFront,timeCar} from './dmc-flight.js?v=250'
-import {timeDrive,roadLimit,airLimit} from './dmc-motion.js?v=250'
+import {garageId,garageFront,timeCar} from './dmc-flight.js?v=253'
+import {timeDrive,roadLimit,airLimit} from './dmc-motion.js?v=251'
 let tripView,carPicker,dmc
 import {goldenEagle} from './eagle.js?v=232'
 import {walk,roadStart} from './walk.js?v=383'
@@ -710,7 +710,7 @@ import {driveNavigator} from './drive-navigator.js?v=7'
 import {miniMap} from './minimap.js?v=82'
 let sound,groundMode,radar,updateClocks,relays,atlas,art,lake,waters,glassJet,parkJets,resortJets,ridgeData,mountains
 import * as T from './three.module.min.js'
-import {plaza} from './plaza.js?v=114'
+import {plaza} from './plaza.js?v=122'
 let complex,roadRoutes=[],navigatorRoads=[],directions
 const displayName=name=>translatePlace(t(name),language)
 function showStreet(name){
@@ -2145,7 +2145,7 @@ function camera(){
  const pose=flight?.pose,rise=radius*sin(pitch)+(flight?.intro?0:zoomLift(dist))
  const cx=pose?.x??cruise?.x??(X+s*sin(yaw)),cz=pose?.z??cruise?.z??(Z+s*cos(yaw))
  const protect=cruise||flight?.home||flight?.approach||(!modes?.ground&&$('#cameraPad').classList.contains('guided'))
- const floorY=eagleActive||dmc?.active&&(!dmc.ready||cruise.contact)?cruise.y:
+ const floorY=eagleActive||dmc?.active&&(!dmc.ready||dmc.routePhase||cruise.contact)?cruise.y:
   protect?obstacles.swept(tripView.position?.x??cam.position.x,tripView.position?.z??cam.position.z,cx,cz,on.trees):
   modes?.ground?height(cx,cz)+8:obstacles.orbitFloor(cx,cz,close,on.houses)
  if(cruise){
@@ -2624,7 +2624,18 @@ function frame(t){
    speed.value=cruise.road?min(roadLimit,pilot.kph):cruise.airSpeed
    speed.dispatchEvent(new Event('input',{bubbles:true}))
   }
+  const routePhase=dmc.routePhase
   dmc.step(Math.min(.5,elapsed),cruise,dmc.ready?0:obstacles.floorAt(cruise.x,cruise.z,on.trees))
+  if(routePhase){
+   yaw=cruise.yaw
+   X=cruise.x-dist*cos(pitch)*sin(yaw)
+   Z=cruise.z-dist*cos(pitch)*cos(yaw)
+   if(routePhase!=='landed')activityAt=t
+   if(routePhase==='flight'&&dmc.routePhase==='landed'){
+    $('#tip').textContent='Посадка у входа с крыши Plaza SPA · R / Page Up — взлёт'
+    $('#tip').hidden=false
+   }
+  }
   refresh()
  }
  if(settling)refresh()
@@ -3969,6 +3980,7 @@ function guide(active){
   tripView.stop(cam)
   if(dmc?.active){
    dmc.exit(cam);modes.select('drone')
+   $('#tip').classList.remove('plaza-flight')
    $('#tip').hidden=true;$('#tip').textContent=previousTip
   }
  }
@@ -4023,7 +4035,7 @@ function tripChoices(){
  for(const section of document.querySelectorAll('#tripList details')){
   section.addEventListener('toggle',()=>{
    if(!section.open)return
-   for(const button of section.querySelectorAll('[data-trip]')){
+   for(const button of section.querySelectorAll('[data-trip]:not([data-trip="deloreanPlaza"])')){
     if(button.querySelector('canvas'))continue
     const id=button.dataset.trip,canvas=document.createElement('canvas')
     canvas.width=264;canvas.height=159;canvas.setAttribute('aria-hidden','true')
@@ -4103,6 +4115,8 @@ let previousTip
 let tripRequest=0
 async function travel(id,landing){
  const request=++tripRequest
+ const plazaFlight=id==='deloreanPlaza'
+ if(plazaFlight)id='delorean'
  if(twoWheelers[id]){
   await tripView.loadRide(id)
   if(request!==tripRequest)return
@@ -4126,14 +4140,16 @@ async function travel(id,landing){
   }
   if(flying&&id==='delorean'){
    modes.select(id)
-   cruise=dmc.enter(original)
+   cruise=dmc.enter(original,plazaFlight?complex.roofApproach:null,
+    (x,z,u,v)=>obstacles.swept(x,z,u,v,on.trees))
    yaw=cruise.yaw;dist=70;pitch=.28;chosen=-1;$('#card').hidden=true
    X=cruise.x-dist*cos(pitch)*sin(yaw);Z=cruise.z-dist*cos(pitch)*cos(yaw)
    const speed=$('#flightSpeed')
    speed.min=10;speed.step=10;speed.max=airLimit;speed.value=140
    speed.dispatchEvent(new Event('input',{bubbles:true}))
    previousTip=$('#tip').textContent
-   $('#tip').textContent='После открытия дверей нажмите W или ↑ для взлёта'
+   $('#tip').classList.toggle('plaza-flight',plazaFlight)
+   $('#tip').textContent=plazaFlight?'DeLorean летит к крыше Plaza SPA':'После открытия дверей нажмите W или ↑ для взлёта'
    $('#tip').hidden=false
   }
   if(flying&&bird){
@@ -4491,8 +4507,9 @@ function interact(){
   }
  }
  modes=movement(world,{drone,horse:w=>horseRide(w,horseBlocked),delorean:w=>{
-  const drive=timeDrive(w,drivingGround,dmcBlocked,(x,z)=>obstacles.floorAt(x,z,on.trees))
-  return {move(input){if(dmc.ready)drive.move(input)}}
+  const drive=timeDrive(w,drivingGround,dmcBlocked,(x,z)=>obstacles.floorAt(x,z,on.trees),
+   (x,z,heading)=>complex.roofSurface(x,z,heading))
+  return {move(input){if(dmc.ready&&!dmc.routePhase)drive.move(input)}}
  },eagle:()=>({move:input=>eagle.move(input)}),ground:w=>walk(w,null)})
  keyboard=keyboardNavigation({$,cv,modes,attitude,refresh,
   eagleWaiting:()=>eagleActive&&eagle.statue&&!eagle.arriving,
