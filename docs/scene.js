@@ -447,7 +447,16 @@ import {mallGrade,mallBays,mallStreet,adjustMallLights} from './city-centre.js?v
 import {hotelFront} from './bristol.js?v=1'
 import {bridgeGrove,pobedyStreet,hotelBays,hotelGrade} from './pobedy.js?v=11'
 import {stationStreet,forecourtHeight} from './vokzalnaya.js?v=3'
-import {plantPark,parkShrubs} from './park.js?v=212'
+import {plantPark,parkShrubs} from './park.js?v=213'
+import {bashkirGrade,bashkirPath,bashkirPines,bashkirTreeClear,gymSite} from './bashkir-route.js?v=1'
+import {bashkirFitness,bashkirRunners} from './bashkir-circle.js?v=1'
+import {oldLakeGrade,oldLakeTrees,oldLakeTreeClear,lakeGardenWalks,oldLakeBays,prepareOldLakeAccess,oldLakeRun} from './old-lake-plan.js?v=4'
+import {oldLakePark} from './old-lake-park.js?v=3'
+import {makeLakeCircuit,prepareLakeWater} from './old-lake-rim.js?v=1'
+import {oldLakeEast,upperLakeTreeClear,upperApproach} from './old-lake-east.js?v=1'
+import {lakeZipline,zipTreeClear} from './old-lake-zipline.js?v=2'
+let circleRunners
+let lakeZip
 import {prepareLowerPark,lowerParkCanopy,lowerParkClearing,lowerParkDetails,mirrorPondGrade} from './lower-park.js?v=5'
 import {glassStream,mirrorWaterAt} from './glass-stream.js?v=5'
 import {parkRoutes} from './terrenkur.js?v=354'
@@ -462,7 +471,7 @@ import {animals} from './wildlife.js?v=260'
 import {traveller} from './travellers.js?v=260'
 import {garage,preview} from './garage.js?v=220'
 import {excursion} from './excursion.js?v=260'
-import {garageId,garageFront,timeCar} from './dmc-flight.js?v=253'
+import {garageId,garageFront,timeCar} from './dmc-flight.js?v=273'
 import {timeDrive,roadLimit,airLimit} from './dmc-motion.js?v=251'
 let tripView,carPicker,dmc
 import {goldenEagle} from './eagle.js?v=232'
@@ -631,7 +640,7 @@ let updateEarth
 const seasons=['summer','winter','spring','fall']
 const seasonMonths={spring:3,summer:6,fall:9,winter:0}
 let sky,weather,pins,season='summer',winter=false
-import {register} from './catalog.js?v=357'
+import {register} from './catalog.js?v=363'
 import {miraBuildings,miraQuarter} from './mira-quarter.js?v=3'
 import {krepostMuseum,museumGatePassage} from './krepost-museum.js?v=2'
 import {krepostSanatorium,krepostBuildings} from './krepost-sanatorium.js?v=3'
@@ -656,7 +665,7 @@ import {prepareHillSanatoria,hillSanatoriumGrade} from './hillSanatoria.js?v=1'
 import {parkSanatoriumGrade,prepareParkSanatoria} from './parkSanatoria.js?v=4'
 import {dress} from './architecture.js?v=36'
 import {ranges,lakeBed,borgustan} from './ranges.js?v=251'
-import {waterfront} from './waterfront.js?v=37'
+import {waterfront} from './waterfront.js?v=39'
 import {landmarks,sportsGrade,sites} from './landmarks.js?v=220'
 import {approachView,approachStep} from './map-approach.js?v=2'
 import {stationHands,cityClocks} from './moscow-clock.js?v=134'
@@ -799,7 +808,8 @@ function height(x,z){
  original=hillsideSanatoriaGrade(x,z,original)
  original=leninSanatoriaGrade(x,z,original)
  original=mayrvedaGrade(x,z,original)
- original=pumpRoomGrade(x,z,original)
+ original=bashkirGrade(x,z,pumpRoomGrade(x,z,original))
+ original=oldLakeGrade(x,z,original)
  return original+(12-original)*clamp(min(u0+19,144-u0,v0+19,80-v0)/19,0,1)
 }
 function refresh(shadow=false){overviewCache?.reset();dirty=true;needsShadow||=shadow}
@@ -978,10 +988,10 @@ function graphicsSettings(){
   save()
  }
 }
-import {roadPainter} from './road-paint.js?v=212'
+import {roadPainter} from './road-paint.js?v=217'
 let streetsByPath=new Map(),detailMaps
 // Two camera-centred texture levels share the relief, lighting and snow shader.
-import {roadStream} from './road-stream.js?v=232'
+import {roadStream} from './road-stream.js?v=237'
 let streamRoad
 function roadDetail(mat){
  const levels=(touchDevice?[3200,384,112]:[384,112]).map((span,i)=>({
@@ -1054,7 +1064,7 @@ function roadDetail(mat){
  }
 }
 let routes,paint,baseX=Infinity,baseZ=Infinity
-import {citySurface,parkGrid} from './city-surface.js?v=232'
+import {citySurface,parkGrid} from './city-surface.js?v=236'
 function terrain(){
  roadHeights.fill(NaN)
  const source={city,d,honeyData,roadTags,zebraSites,survey}
@@ -1645,6 +1655,22 @@ function grow(X,Z){
  px=X;pz=Z;pd=dist;treeEyeX=ex;treeEyeZ=ez
  obstacles.reset();plants.forEach(m=>m.count=0)
  const a=city.trees,outer=max(520,clamp(dist*2.7,1000,4600)*viewRange)**2
+ if(hypot(X-gymSite[0],Z-gymSite[1])<Math.sqrt(outer)+320){
+  for(const [x,z,h,seed] of bashkirPines){
+   const r=(x-X)**2+(z-Z)**2
+   if(r>outer)continue
+   const range=dist>560?r:min(r,(x-ex)**2+(z-ez)**2)
+   canopy.draw(put,obstacles,x,terrainSurface(roadVertex,x,z,20),z,'pine',seed,h,range,on.real)
+  }
+ }
+ if(hypot(X+2370,Z+1470)<Math.sqrt(outer)+270){
+  for(const [x,z,h,seed] of oldLakeTrees){
+   const r=(x-X)**2+(z-Z)**2
+   if(r>outer)continue
+   const range=dist>560?r:min(r,(x-ex)**2+(z-ez)**2)
+   canopy.draw(put,obstacles,x,terrainSurface(roadVertex,x,z,20),z,seed%5===0?'pine':'ash',seed,h,range,on.real)
+  }
+ }
  // Match the two rows to the existing rose beds and keep the centre walk open.
  const ca=cos(.252),sa=sin(.252)
  if((X-1460)**2+(Z-441)**2<(Math.sqrt(outer)+160)**2){
@@ -1663,7 +1689,7 @@ function grow(X,Z){
   if(x===1389&&z===895||x===1390&&z===989||x===1402&&z===945||x===1403&&z===913)continue
   if(x===1396&&(z===685||z===728)||x===1407&&(z===646||z===626)||x===1406&&z===771)continue
   if(x===890&&z===100||x===889&&z===115||x===-129&&z===352)continue
-  if(insideFleetYard(x,z)||meadow(x,z)||walkClear(x,z)||hypot(x+192,z+22)<8||castleTreeClear(x,z))continue
+  if(insideFleetYard(x,z)||meadow(x,z)||walkClear(x,z)||hypot(x+192,z+22)<8||castleTreeClear(x,z)||bashkirTreeClear(x,z)||oldLakeTreeClear(x,z)||upperLakeTreeClear(x,z)||zipTreeClear(x,z))continue
   if(x===-261&&z===-492||x===-259&&(z===-511||z===-486))continue
   if(x===846&&z===-4985||x===821&&z===-4969||x===834&&z===-4995||z===-5014&&(x===839||x===843)||x===850&&z===-5029)continue
   if(hypot(x-698,z+4569)<13||hypot(x-680,z+4550)<12)continue
@@ -1775,7 +1801,7 @@ function traffic(){
  routeSign=ikarusDisplay(carGroup)
  signalUpdate=signalLights(trafficControl.signals,carGroup,T,batch,put,upload,bridgeGround,touchDevice)
  nearCars=createVehicles(carGroup,touchDevice,prepareFade)
- parking=createParking(carGroup,touchDevice,lampSites,zebraSites,hotelBays(d.r[10][2]).concat(mallBays(),hallBays(),shopBays(),lyceumBays(),bays94(d.r),bays151(d.r),rebrovaBays(),stationBays(),slopeBays(d.r),firstBays(),birchBays(),miraBays(),herzenBays(),libraryBays(),yanBays(),chkalovBays(),roseBays(),museumBays(),hillBays(),cascadeBays(d.r),volBays(d.r),pruBays(d.r),kirovBays(d.r),gateBays(),riseBays(d.r),aviationBays(d.r),zhBays(d.r),dzBays(d.r),perBays(d.r),sanBays(d.r),geBays(d.r),kolBays(d.r),lerBays(d.r),darBays(d.r),marketBays(d.r),oktBays(d.r),interBays(d.r),kurgBays(d.r),katBays(d.r),ermBays(d.r),zetBays(d.r),velBays(d.r),mosBays(d.r),shirBays(d.r),kubBays(d.r),rubBays(d.r),krupBays(d.r),telBays(d.r),kutBays(d.r),upperKutBays(),ozBays(d.r),kuiBays(d.r),gubBays(d.r),linBays(d.r),dekBays(d.r),dobBays(d.r),zhukBays(d.r),profBays(d.r),pikBays(d.r),olBays(d.r),pruBays(d.r),voyBays(d.r),podBays(d.r),lomBays(d.r),erBays(d.r),octBays(d.r),medBays(d.r),zanBays(d.r),kirBays(d.r),ostBays(d.r),lakeBays(d.r),woodBays(d.r),safBays(d.r),luchBays(d.r),gorBays(d.r),rowBays(d.r),shaRowBays(d.r),eskRowBays(d.r),mirWallBays(d.r),plazaBays(),clinicDriveBays(d.r),clinicBays(),fortYardBays(d.r),climbBays(),ravineBays(),forestBays(),honeyBays()),insideFleetYard)
+ parking=createParking(carGroup,touchDevice,lampSites,zebraSites,hotelBays(d.r[10][2]).concat(mallBays(),hallBays(),shopBays(),lyceumBays(),bays94(d.r),bays151(d.r),rebrovaBays(),stationBays(),slopeBays(d.r),firstBays(),birchBays(),miraBays(),herzenBays(),libraryBays(),yanBays(),chkalovBays(),roseBays(),museumBays(),hillBays(),cascadeBays(d.r),volBays(d.r),pruBays(d.r),kirovBays(d.r),gateBays(),riseBays(d.r),aviationBays(d.r),zhBays(d.r),dzBays(d.r),perBays(d.r),sanBays(d.r),geBays(d.r),kolBays(d.r),lerBays(d.r),darBays(d.r),marketBays(d.r),oktBays(d.r),interBays(d.r),kurgBays(d.r),katBays(d.r),ermBays(d.r),zetBays(d.r),velBays(d.r),mosBays(d.r),shirBays(d.r),kubBays(d.r),rubBays(d.r),krupBays(d.r),telBays(d.r),kutBays(d.r),upperKutBays(),ozBays(d.r),kuiBays(d.r),gubBays(d.r),linBays(d.r),dekBays(d.r),dobBays(d.r),zhukBays(d.r),profBays(d.r),pikBays(d.r),olBays(d.r),pruBays(d.r),voyBays(d.r),podBays(d.r),lomBays(d.r),erBays(d.r),octBays(d.r),medBays(d.r),zanBays(d.r),kirBays(d.r),ostBays(d.r),lakeBays(d.r),woodBays(d.r),safBays(d.r),luchBays(d.r),gorBays(d.r),rowBays(d.r),shaRowBays(d.r),eskRowBays(d.r),mirWallBays(d.r),plazaBays(),clinicDriveBays(d.r),clinicBays(),fortYardBays(d.r),climbBays(),ravineBays(),forestBays(),honeyBays(),oldLakeBays),insideFleetYard)
  if(airport)airportTrip=airportDrive(carPicker,parking,nearCars,()=>({
   X,Z,mode:groundMode,speed:measuredKph,ground:bridgeGround,terrain:obstacles,
   drive:dt=>{
@@ -2495,6 +2521,10 @@ async function setup(){
  krepostSanatorium(art,height,atlas.keys.get('r52').n)
  cottage(art,height)
  narsana(art,(x,z)=>horseSurface(x,z,(a,b)=>terrainSurface(roadVertex,a,b,20)+.05))
+ bashkirFitness(art,bridgeGround)
+ oldLakePark(art,bridgeGround)
+ oldLakeEast(art,bridgeGround)
+ lakeZip=lakeZipline(scene,art,bridgeGround)
  stable=paddock(scene,traveller,bridgeGround)
  art.finish()
  if(streamRoad&&art.eaglePerch){
@@ -2557,6 +2587,7 @@ async function setup(){
  walkers=pedestrians(scene,upperKutWalks(terminalWalks(engelsWalks(climbWalks(valleyWalks(sanTrailWalks(sanWalks(perWalks(zhWalks(lunaWalks(aviationWalks(riseWalks(fitnessWalks(recreationalWalks(kirovPaths(volPaths(cascadePaths(hillPaths(walkingMap(lerWalks(marketWalks(oktWalks(kurgWalks(katWalks(ermWalks(zetWalks(velWalks(mosWalks(shirWalks(kubWalks(rubWalks(krupWalks(telWalks(kutWalks(ozWalks(kuiWalks(gubWalks(linWalks(lakeWalks(ostWalks(kirWalks(zanWalks(medWalks(octWalks(erWalks(lomWalks(podWalks(voyWalks(pruWalks(olWalks(pikWalks(profWalks(zhukWalks(dobWalks(dekWalks(centreWalks(d)))))))))))))))))))))))))))))))))))))))))))))))))))))),obstacles.ground)),obstacles,touchDevice,complex.entrance,trafficControl,zebraSites,art.seats,
   (x,z,y,radius)=>on.cars&&parking.topAt(x,z,y,obstacles,overBridge,nearCars.parkedFootprint,radius)!=null,atlas.records)
  updateBoulevardPair=boulevardPair(scene,height)
+ circleRunners=bashkirRunners(scene,bridgeGround,touchDevice)
  const imagery=landscape(surfaces,mountains,refresh,touchDevice)
  routes=parkRoutes(T,d,[ground,near],refresh,touchDevice,view=>fly(...view))
  updateEarth=horizon(scene,cam,refresh,height,imagery)
@@ -2675,7 +2706,8 @@ function frame(t){
   const pos=eagleActive?cruise:tripView.position??cam.position
   sound.update(t,groundMode||(eagleActive&&birdKey==='woodpecker'?birdKey:flying?airMode:null),measuredKph,pos,yaw,pos.y-height(pos.x,pos.z),night,on.cars?fleet:null,eagleActive&&eagle.diving,tripView.inCabin)
  }
- if(!changing&&!dirty&&!tripView.animating&&(!walkers.active&&cam.position.y<10120&&!on.cars&&X> -8000&&abs(X)>dist*2+1600&&hypot(X+2184,Z+1482)>1000||t-last<(touchDevice?40:overviewCache?.active?16:21)))return
+ const localAthletes=walkers.enabled&&(circleRunners.nearby(cam.position)||lakeZip.nearby(cam.position))
+ if(!changing&&!dirty&&!tripView.animating&&(!localAthletes&&!walkers.active&&cam.position.y<10120&&!on.cars&&X> -8000&&abs(X)>dist*2+1600&&hypot(X+2184,Z+1482)>1000||t-last<(touchDevice?40:overviewCache?.active?16:21)))return
  updateClocks()
  if(on.cars){
   trafficControl.advance(fleet,t*.001,walkingPosition())
@@ -2711,6 +2743,8 @@ function frame(t){
  passerbySpeech?.update(t*.001,sound.audible&&!rider?player:null,walkers.speaker(t*.001))
  fountainAmbience?.update(cam.position,yaw,winter)
  updateBoulevardPair(t*.001,cam,walkers.enabled,sound.audible)
+ circleRunners.update(t*.001,cam.position,walkers.enabled)
+ lakeZip.update(t*.001,cam.position,walkers.enabled)
  if(on.cars)drive(t*.001)
  if(needsShadow){gl.shadowMap.needsUpdate=true;needsShadow=false}
  updateCable(t*.001,on.public&&dist<6100)
@@ -4586,6 +4620,9 @@ async function start(){
   return completed(value,i+1)
  })
   ;[survey,city,d,raw,dem,roofs,lake,ridgeData,gardens,honeyHeights,honeyData]=await Promise.all([images,...downloads])
+ prepareOldLakeAccess(d)
+ prepareLakeWater(d)
+ d.p.push(bashkirPath,...lakeGardenWalks,[3.5,'',upperApproach],makeLakeCircuit(oldLakeRun[2],d.p[2934][2]))
  highlands=await relief
  gum=await passRelief
  mara=await maraRelief
